@@ -1,0 +1,53 @@
+# Laundora backend
+
+Spring Boot 3 REST API for the Laundora marketplace. The frontend repository serves the public site and all four browser interfaces, and proxies requests under `/api/v1/` to this service.
+
+## Build and run
+
+Install Java 21 or newer. The Maven Wrapper downloads the pinned Maven version on first use. On Windows, use `mvnw.cmd`.
+
+```sh
+./mvnw verify
+java -jar target/laundry-0.1.0.jar
+```
+
+The local API defaults to `http://127.0.0.1:8080`. Its health endpoint is `/api/v1/configuration`. For the browser interfaces, use the frontend site.
+
+## Swagger UI
+
+Open `/swagger-ui.html` on the backend origin. To verify the deployment, expand
+`GET /api/v1/configuration`, select **Try it out**, and click **Execute**.
+A running instance returns HTTP 200 and its public feature flags.
+
+The OpenAPI JSON is at `/v3/api-docs`. To try protected operations, first call
+`POST /api/v1/auth/login`, copy the returned `token`, and paste it into **Authorize**.
+Set `ORBITALS_API_DOCS_ENABLED=false` to disable both documentation endpoints.
+
+## Configuration
+
+| Environment variable | Purpose | Default |
+| --- | --- | --- |
+| `SERVER_PORT` | Local HTTP port | `8080` |
+| `ORBITALS_BIND` | Listen address | `127.0.0.1` |
+| `ORBITALS_DB_URL` | JDBC connection URL | `jdbc:h2:file:./data/orbitals` |
+| `ORBITALS_DB_USER` | Database username | `sa` |
+| `ORBITALS_DB_PASSWORD` | Database password | Empty for local H2 |
+| `ORBITALS_ADMIN_EMAIL` | Email for the initial platform operator | Unset |
+| `ORBITALS_ADMIN_PASSWORD` | Password for the initial platform operator | Unset |
+| `ORBITALS_DEMO_ENABLED` | Enable local demo sessions | `false` |
+| `ORBITALS_EMAIL_ENABLED` | Enable transactional email with SMTP configured | `false` |
+
+For staging, set the JDBC URL to `jdbc:postgresql://<private-host>:5432/<database>` and provide the database credentials and initial operator credentials through the host's secret settings. Partner approval is managed in the back office. Payments and payouts are simulated.
+
+## Container
+
+```sh
+docker build -t laundora-backend .
+docker run --rm -p 127.0.0.1:8080:8080 laundora-backend
+```
+
+The image listens on all container interfaces and honors the hosting provider's `PORT` variable. The health-check path is `/api/v1/configuration`. Use PostgreSQL or a mounted data volume for persistence.
+
+## Tests
+
+`./mvnw test` runs the backend integration tests against isolated in-memory H2 databases. Coverage includes partner registration and approval, role restrictions, order fulfilment, competing rider claims, settlement, and the email outbox.

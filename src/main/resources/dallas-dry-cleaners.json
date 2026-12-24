@@ -1,0 +1,659 @@
+[
+  {
+    "id": "dallas-001",
+    "name": "Faulkner's Fine Dry Cleaning",
+    "street": "1505 W Davis St",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75208",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-002",
+    "name": "Dallas Parkway Dry Cleaners",
+    "street": "5000 Belt Line Rd #950",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75254",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-003",
+    "name": "Tide Cleaners",
+    "street": "10242 Midway Rd",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75229",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-004",
+    "name": "Pioneer Cleaners & Tailors",
+    "street": "4100 Live Oak St",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75204",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-005",
+    "name": "Pepper Square Cleaners",
+    "street": "14902 Preston Rd Suite 902",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75254",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-006",
+    "name": "HillPark Victory Cleaners",
+    "street": "1855 Payne St #120",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75201",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-007",
+    "name": "Sunshine Laundry & Dry Cleaner",
+    "street": "4114 Maple Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75219",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-008",
+    "name": "J's Tailor & Cleaners at VP",
+    "street": "625 High Market St #150",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75202",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-009",
+    "name": "Artistic Cleaners Of Oak Cliff",
+    "street": "2742 S Marsalis Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75216",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-010",
+    "name": "Up Town Cleaners II",
+    "street": "2707 McKinney Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75204",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-011",
+    "name": "Lili's Cleaners & Tailors",
+    "street": "4413 Gaston Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75246",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-012",
+    "name": "Steam Cleaners",
+    "street": "1509 Jackson St #195",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75201",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-013",
+    "name": "Tide Laundromat",
+    "street": "436 Jefferson Blvd",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75208",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-014",
+    "name": "Corporate Care Cleaners",
+    "street": "901 Main St, Ste C114",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75202",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-015",
+    "name": "Clean Care Cleaners",
+    "street": "1214 Skillman St",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75206",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-016",
+    "name": "Pioneer Cleaners",
+    "street": "2000 Elm St",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75201",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-017",
+    "name": "Shee Laundromat, Laundry Service & Dry Cleaning",
+    "street": "11500 Jupiter Rd #110",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75218",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-018",
+    "name": "Abrams Cleaners",
+    "street": "6780 Abrams Rd, Suite 119",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75231",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-019",
+    "name": "Martinizing Dry Cleaning",
+    "street": "4422 Lovers Ln",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75225",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-020",
+    "name": "Uptown Cleaners",
+    "street": "4616 McKinney Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75205",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-021",
+    "name": "Tower Cleaners",
+    "street": "1324 Elm St",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75202",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-022",
+    "name": "US Cleaners",
+    "street": "2127 Greenville Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75206",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-023",
+    "name": "Tip Top Cleaners",
+    "street": "11910 Preston Rd, Suite 206",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75230",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-024",
+    "name": "J's Tailor & Cleaners",
+    "street": "2904 Oak Lawn Ave",
+    "city": "Dallas",
+    "region": "TX",
+    "zip": "75219",
+    "area": "Dallas, Texas"
+  },
+  {
+    "id": "dallas-025",
+    "name": "Mint Cleaners - Spirit",
+    "street": "2000 N Plano Rd #101",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75082",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-026",
+    "name": "Metrocrest Dry Cleaners",
+    "street": "3709 Spring Valley Rd",
+    "city": "Addison",
+    "region": "TX",
+    "zip": "75001",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-027",
+    "name": "Civic Cleaners & Tailor",
+    "street": "506 W Arapaho Rd",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75080",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-028",
+    "name": "Pearl Cleaners & Tailors",
+    "street": "1332 S Plano Rd, Suite 100",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75081",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-029",
+    "name": "Centre Cleaners",
+    "street": "1360 W Campbell Rd, Suite 126",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75080",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-030",
+    "name": "Elegance Cleaners",
+    "street": "515 W Campbell Rd, Suite 111",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75080",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-031",
+    "name": "JC Cleaners",
+    "street": "581 W Campbell Rd",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75080",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-032",
+    "name": "Dry Clean City",
+    "street": "1407 E Belt Line Rd, Suite 100",
+    "city": "Richardson",
+    "region": "TX",
+    "zip": "75081",
+    "area": "Richardson and Addison"
+  },
+  {
+    "id": "dallas-033",
+    "name": "Tide Cleaners",
+    "street": "2457 Midway Rd",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-034",
+    "name": "Benchmark Dry Cleaners",
+    "street": "2433 Lacy Ln, Suite 111",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-035",
+    "name": "Citi Cleaner",
+    "street": "2000 Old Denton Rd",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-036",
+    "name": "Gilt Edge Cleaners",
+    "street": "2204 Kelly Blvd, Suite 104",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-037",
+    "name": "Russell's Cleaners",
+    "street": "1020 S Elm St",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-038",
+    "name": "Pace Cleaners",
+    "street": "2013 E Belt Line Rd",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-039",
+    "name": "KWIK Dry Clean Super Center",
+    "street": "3044 N Josey Ln",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75007",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-040",
+    "name": "Basil's Drive-Thru Cleaners",
+    "street": "1921 E Hebron Pkwy, Suite 100",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75007",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-041",
+    "name": "Country Express Cleaners",
+    "street": "2155 Marsh Ln, Suite 108",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-042",
+    "name": "Marsh Cleaners",
+    "street": "2810 E Trinity Mills Rd",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-043",
+    "name": "Personal Touch Cleaners",
+    "street": "3412 E Hebron Pkwy",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75010",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-044",
+    "name": "Famous Cleaners",
+    "street": "2741 E Belt Line Rd, Suite 111",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75006",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-045",
+    "name": "Murph's Cleaners",
+    "street": "2625 Old Denton Rd, Suite 328",
+    "city": "Carrollton",
+    "region": "TX",
+    "zip": "75007",
+    "area": "Carrollton"
+  },
+  {
+    "id": "dallas-046",
+    "name": "Perry's Cleaners",
+    "street": "2645 Arapaho Rd",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75044",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-047",
+    "name": "King Cleaners",
+    "street": "4002 Broadway Blvd, Suite 106",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75043",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-048",
+    "name": "Comet Cleaners",
+    "street": "983 W Centerville Rd",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75041",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-049",
+    "name": "Moe's Silver Star Cleaners",
+    "street": "7602 N Jupiter Rd, Suite 102",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75044",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-050",
+    "name": "Lapels Dry Cleaning",
+    "street": "6850 N Shiloh Rd",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75044",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-051",
+    "name": "Centerville Cleaners",
+    "street": "1949 E Centerville Rd, Suite 3",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75041",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-052",
+    "name": "Comet Cleaners",
+    "street": "2334 W Buckingham Rd, Suite 210",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75042",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-053",
+    "name": "Dry Cleaning Mart & Tailor",
+    "street": "5014 N Jupiter Rd",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75044",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-054",
+    "name": "Firewheel Cleaners",
+    "street": "5129 N Garland Ave, Suite 250",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75040",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-055",
+    "name": "Perry's Cleaners",
+    "street": "2535 Firewheel Pkwy, Suite 600",
+    "city": "Garland",
+    "region": "TX",
+    "zip": "75040",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-056",
+    "name": "Cowboy Cleaners",
+    "street": "3530 Highway 66",
+    "city": "Rowlett",
+    "region": "TX",
+    "zip": "75088",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-057",
+    "name": "Lakeside Cleaners",
+    "street": "4210 Dalrock Rd",
+    "city": "Rowlett",
+    "region": "TX",
+    "zip": "75088",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-058",
+    "name": "Dry Clean Super Center",
+    "street": "6605 Dalrock Rd",
+    "city": "Rowlett",
+    "region": "TX",
+    "zip": "75089",
+    "area": "Garland and Rowlett"
+  },
+  {
+    "id": "dallas-059",
+    "name": "Payless Cleaners",
+    "street": "1210 E Parker Rd, Suite 600",
+    "city": "Plano",
+    "region": "TX",
+    "zip": "75074",
+    "area": "Plano and Frisco"
+  },
+  {
+    "id": "dallas-060",
+    "name": "StanLey Cleaners",
+    "street": "5960 W Parker Rd, Suite 280",
+    "city": "Plano",
+    "region": "TX",
+    "zip": "75093",
+    "area": "Plano and Frisco"
+  },
+  {
+    "id": "dallas-061",
+    "name": "StanLey Cleaners",
+    "street": "1701 Legacy Dr, Suite 140",
+    "city": "Frisco",
+    "region": "TX",
+    "zip": "75034",
+    "area": "Plano and Frisco"
+  },
+  {
+    "id": "dallas-062",
+    "name": "Comet Cleaners",
+    "street": "7333 Coit Rd, Suite 130",
+    "city": "Frisco",
+    "region": "TX",
+    "zip": "75035",
+    "area": "Plano and Frisco"
+  },
+  {
+    "id": "dallas-063",
+    "name": "Wal-Belt Cleaners",
+    "street": "4070 N Belt Line Rd, Suite 154",
+    "city": "Irving",
+    "region": "TX",
+    "zip": "75038",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-064",
+    "name": "Zoom Dry Cleaning",
+    "street": "811 W Royal Ln",
+    "city": "Irving",
+    "region": "TX",
+    "zip": "75039",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-065",
+    "name": "Ace Cleaners",
+    "street": "230 N Denton Tap Rd, Suite C",
+    "city": "Coppell",
+    "region": "TX",
+    "zip": "75019",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-066",
+    "name": "Polo Cleaners",
+    "street": "4136 S Carrier Pkwy, Suite 380",
+    "city": "Grand Prairie",
+    "region": "TX",
+    "zip": "75052",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-067",
+    "name": "Regal Cleaners",
+    "street": "1815 W Tarrant Rd",
+    "city": "Grand Prairie",
+    "region": "TX",
+    "zip": "75050",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-068",
+    "name": "Arnold Brothers Dry Cleaning",
+    "street": "1818 Dalworth St",
+    "city": "Grand Prairie",
+    "region": "TX",
+    "zip": "75050",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-069",
+    "name": "Mr. Cleaners",
+    "street": "2421 S Carrier Pkwy",
+    "city": "Grand Prairie",
+    "region": "TX",
+    "zip": "75051",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-070",
+    "name": "Cleaning Shop",
+    "street": "4331 Gus Thomasson Rd",
+    "city": "Mesquite",
+    "region": "TX",
+    "zip": "75150",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-071",
+    "name": "Pro-Dry Cleaners",
+    "street": "529 N Galloway Ave, Suite 11",
+    "city": "Mesquite",
+    "region": "TX",
+    "zip": "75149",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-072",
+    "name": "Ken Staggs Cleaners & Laundry",
+    "street": "747 W Wheatland Rd",
+    "city": "Duncanville",
+    "region": "TX",
+    "zip": "75116",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  },
+  {
+    "id": "dallas-073",
+    "name": "Camp Cleaners",
+    "street": "118 W Camp Wisdom Rd",
+    "city": "Duncanville",
+    "region": "TX",
+    "zip": "75116",
+    "area": "Irving, Coppell, Grand Prairie, Mesquite and Duncanville"
+  }
+]
