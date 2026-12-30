@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -111,8 +112,8 @@ class RegisteredMarketplaceTest {
 
         JsonNode registeredPickup = webPost("/auth/register", "", registration("rider", "pickup@example.test").put("username", "pickup-rider"), 201);
         JsonNode registeredDelivery = register("rider", "delivery@example.test");
-        String pickup = signIn("pickup-rider", "example-user-password", "rider");
-        String delivery = signIn("delivery@example.test", "example-user-password", "rider");
+        String pickup = signIn("pickup-rider", "Dallas-rider9!", "rider");
+        String delivery = signIn("delivery@example.test", "Dallas-rider9!", "rider");
         String pickupRider = registeredPickup.path("profile").path("id").asText();
         String deliveryRider = registeredDelivery.path("profile").path("id").asText();
         action(pickup, "availability", obj().put("available", true), 400);
@@ -177,14 +178,14 @@ class RegisteredMarketplaceTest {
         for (String rider : new String[]{pickupRider, deliveryRider}) {
             action(admin, "verify", obj().put("partner", rider).put("kind", "rider").put("verified", true), 200);
         }
-        action(pickup, "availability", obj().put("available", true).put("serviceArea", "Central"), 200);
-        action(delivery, "availability", obj().put("available", true).put("serviceArea", "North"), 200);
-        action(customer, "saveAddress", obj().put("address", "22 Main Street"), 200);
+        action(pickup, "availability", obj().put("available", true).put("serviceArea", "Dallas"), 200);
+        action(delivery, "availability", obj().put("available", false), 200);
+        action(customer, "saveAddress", obj().put("address", "22 Main Street, Dallas, TX 75201"), 200);
         assertThat(workspace(otherCustomer).path("addresses").isEmpty()).isTrue();
 
         ObjectNode basket = obj().put("shop", shop).put("requestId", "registered-order")
-            .put("pickupAt", Instant.now().plusSeconds(3600).toString()).put("address", "22 Main Street")
-            .put("deliveryAddress", "55 Second Street");
+            .put("pickupAt", Instant.now().plusSeconds(3600).toString()).put("address", "22 Main Street, Dallas, TX 75201")
+            .put("deliveryAddress", "55 Second Street, Dallas, TX 75201");
         basket.putObject("pickupPin").put("lat", 6.45).put("lon", 3.39);
         basket.putObject("deliveryPin").put("lat", 6.47).put("lon", 3.41);
         basket.putArray("items").addObject().put("id", serviceId).put("quantity", 2);
@@ -202,7 +203,7 @@ class RegisteredMarketplaceTest {
         JsonNode accepted = action(staff, "accept", order.deepCopy(), 200).path("orders").get(0);
         String firstJob = accepted.path("jobs").get(0).path("id").asText();
         assertThat(workspace(delivery).path("orders").isEmpty()).isTrue();
-        action(delivery, "availability", obj().put("available", true).put("serviceArea", "Central"), 200);
+        action(delivery, "availability", obj().put("available", true).put("serviceArea", "Dallas"), 200);
         assertThat(workspace(delivery).path("orders").get(0).path("jobs").get(0).path("id").asText()).isEqualTo(firstJob);
         ObjectNode claim = order.deepCopy().put("job", firstJob).put("action", "claim");
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -360,7 +361,7 @@ class RegisteredMarketplaceTest {
         action(delivery, "dispatch", order.deepCopy().put("job", secondJob), 400);
         JsonNode dispatched = action(delivery, "dispatch", order.deepCopy().put("job", secondJob).put("proof", collectionPin), 200).path("orders").get(0);
         assertThat(dispatched.path("jobs").get(0).path("collectedAt").asText()).isNotEmpty();
-        assertThat(dispatched.path("jobs").get(0).path("destination").asText()).isEqualTo("55 Second Street");
+        assertThat(dispatched.path("jobs").get(0).path("destination").asText()).isEqualTo("55 Second Street, Dallas, TX 75201");
         assertThat(dispatched.path("jobs").get(0).path("destinationPin").path("lat").asDouble()).isEqualTo(6.47);
         for (String viewer : new String[]{customer, owner, admin}) {
             JsonNode history = workspace(viewer).path("orders").get(0).path("history");
@@ -429,6 +430,70 @@ class RegisteredMarketplaceTest {
             .andReturn().getResponse().getStatus()).isEqualTo(401);
         webPost("/auth/login", "", obj().put("username", "fresh-owner").put("password", "New-owner-password1!"), 200);
 
+        ObjectNode signup = obj().put("role", "customer").put("email", "dallas-signup@example.test")
+            .put("firstName", "Taylor").put("lastName", "Reed").put("phone", "214-555-0100")
+            .put("password", "Dallas-signup9!").put("confirmPassword", "not-a-match");
+        signup.putObject("location").put("street", "1500 Marilla St").put("unit", "Suite 5")
+            .put("city", "Dallas").put("state", "tx").put("zip", "75201");
+        webPost("/auth/register", "", signup.deepCopy(), 400, "192.0.2.12");
+        signup.put("confirmPassword", "Dallas-signup9!");
+        ObjectNode invalidAddress = signup.deepCopy();
+        invalidAddress.withObjectProperty("location").put("zip", "Dallas");
+        webPost("/auth/register", "", invalidAddress, 400, "192.0.2.12");
+        String localCustomer = token(webPost("/auth/register", "", signup, 201, "192.0.2.12"));
+        assertThat(workspace(localCustomer).path("addresses").get(0).asText())
+            .isEqualTo("1500 Marilla St, Suite 5, Dallas, TX 75201");
+        var localProfile = web.perform(get("/api/v1/customer/profile").header("Authorization", "Bearer " + localCustomer))
+            .andReturn().getResponse();
+        assertThat(localProfile.getStatus()).isEqualTo(200);
+        JsonNode savedSignup = json.readTree(localProfile.getContentAsString());
+        assertThat(savedSignup.path("displayName").asText()).isEqualTo("Taylor Reed");
+        assertThat(savedSignup.path("location").path("zip").asText()).isEqualTo("75201");
+        assertThat(savedSignup.path("location").path("state").asText()).isEqualTo("TX");
+        var results = web.perform(get("/api/v1/laundries").header("Authorization", "Bearer " + localCustomer))
+            .andReturn().getResponse();
+        assertThat(results.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(results.getContentAsString()).path("total").asInt()).isEqualTo(1);
+
+        ObjectNode riderSignup = signup.deepCopy().put("role", "rider").put("email", "dallas-rider@example.test");
+        JsonNode registeredDallasRider = webPost("/auth/register", "", riderSignup, 201, "192.0.2.13");
+        ObjectNode outsideSignup = riderSignup.deepCopy().put("email", "outside-rider@example.test");
+        outsideSignup.withObjectProperty("location").put("state", "GA").put("zip", "30132");
+        JsonNode registeredOutsideRider = webPost("/auth/register", "", outsideSignup, 201, "192.0.2.13");
+        ObjectNode nearbySignup = riderSignup.deepCopy().put("email", "fort-worth-rider@example.test");
+        nearbySignup.withObjectProperty("location").put("city", "Fort Worth").put("zip", "76102");
+        JsonNode registeredNearbyRider = webPost("/auth/register", "", nearbySignup, 201, "192.0.2.13");
+
+        for (JsonNode candidate : List.of(registeredDallasRider, registeredOutsideRider, registeredNearbyRider)) {
+            action(admin, "verify", obj().put("kind", "rider").put("partner", candidate.path("profile").path("id").asText())
+                .put("verified", true), 200);
+            action(token(candidate), "availability", obj().put("available", true), 200);
+        }
+        String localRider = token(registeredDallasRider);
+        assertThat(workspace(localRider).path("rider").path("serviceState").asText()).isEqualTo("TX");
+        action(localRider, "availability", obj().put("available", true).put("serviceArea", "Fort Worth"), 400);
+        String dallasAddress = "1500 Marilla St, Dallas, TX 75201";
+        ObjectNode dallasBasket = basket.deepCopy().put("requestId", "dallas-geofence")
+            .put("address", dallasAddress).put("deliveryAddress", dallasAddress);
+        JsonNode dallasOrder = action(localCustomer, "place", dallasBasket, 200).path("orders").get(0);
+        String dallasId = dallasOrder.path("id").asText();
+        action(owner, "accept", obj().put("id", dallasId), 200);
+        JsonNode localJobs = workspace(localRider).path("orders");
+        assertThat(localJobs.size()).isEqualTo(1);
+        String dallasJob = localJobs.get(0).path("jobs").get(0).path("id").asText();
+        for (JsonNode candidate : List.of(registeredOutsideRider, registeredNearbyRider)) {
+            assertThat(workspace(token(candidate)).path("orders").isEmpty()).isTrue();
+            action(token(candidate), "claim", obj().put("id", dallasId).put("job", dallasJob), 400);
+            action(admin, "assign", obj().put("id", dallasId).put("job", dallasJob)
+                .put("rider", candidate.path("profile").path("id").asText()), 400);
+        }
+        action(localRider, "claim", obj().put("id", dallasId).put("job", dallasJob), 200);
+        ObjectNode interstateBasket = dallasBasket.deepCopy().put("requestId", "interstate-pickup")
+            .put("address", "200 Main Street, Dallas, GA 30132");
+        String interstateId = action(localCustomer, "place", interstateBasket, 200).path("orders").get(0).path("id").asText();
+        action(owner, "accept", obj().put("id", interstateId), 200);
+        assertThat(workspace(localRider).path("orders").toString()).doesNotContain(interstateId);
+
         webPost("/auth/logout", customer, obj(), 204);
         assertThat(web.perform(get("/api/v1/workspace").header("Authorization", "Bearer " + customer))
             .andReturn().getResponse().getStatus()).isEqualTo(401);
@@ -442,8 +507,15 @@ class RegisteredMarketplaceTest {
     private ObjectNode obj() { return json.createObjectNode(); }
 
     private ObjectNode registration(String role, String email) {
-        return obj().put("role", role).put("email", email).put("password", "example-user-password")
+        ObjectNode input = obj().put("role", role).put("email", email).put("password", "example-user-password")
             .put("name", "New " + role).put("district", "Central");
+        if (role.equals("rider")) {
+            input.put("firstName", "Dallas").put("lastName", "Courier").put("phone", "+12145550100")
+                .put("password", "Dallas-rider9!").put("confirmPassword", "Dallas-rider9!");
+            input.putObject("location").put("street", "1500 Marilla St")
+                .put("city", "Dallas").put("state", "TX").put("zip", "75201");
+        }
+        return input;
     }
 
     private JsonNode register(String role, String email) throws Exception {
@@ -469,8 +541,15 @@ class RegisteredMarketplaceTest {
     }
 
     private JsonNode webPost(String path, String token, ObjectNode data, int status) throws Exception {
+        return webPost(path, token, data, status, "127.0.0.1");
+    }
+
+    private JsonNode webPost(String path, String token, ObjectNode data, int status, String remoteAddress) throws Exception {
         var response = web.perform(post("/api/v1" + path).header("Authorization", "Bearer " + token)
-            .contentType("application/json").content(data.toString())).andReturn().getResponse();
+            .contentType("application/json").content(data.toString()).with(request -> {
+                request.setRemoteAddr(remoteAddress);
+                return request;
+            })).andReturn().getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
         return status == 204 ? json.nullNode() : json.readTree(response.getContentAsString());
     }

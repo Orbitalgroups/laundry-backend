@@ -68,6 +68,7 @@ class Accounts {
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_state VARCHAR(2)");
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_area VARCHAR(100)");
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_zip VARCHAR(10)");
+        sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS rider_registration_address VARCHAR(300)");
         sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_idx ON accounts (username)");
         sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_id_idx ON accounts (id)");
         sql.execute("""
@@ -101,13 +102,18 @@ class Accounts {
         String requestedUsername = Marketplace.value(input, "username");
         String username = requestedUsername.isEmpty() ? null : username(requestedUsername);
         String role = Marketplace.value(input, "role");
-        String name = Marketplace.value(input, "name");
         String district = Marketplace.value(input, "district");
         String address = Marketplace.value(input, "address");
         boolean hasContact = (role.equals("business") && input.has("confirmPassword"))
             || input.has("firstName") || input.has("lastName") || input.has("phone");
-        Contact contact = hasContact ? contact(input) : null;
-        if (hasContact || role.equals("admin")) verifyNewPassword(input, password);
+        boolean detailedSignup = role.equals("rider") || (role.equals("customer")
+            && (hasContact || input.has("location") || input.has("confirmPassword")));
+        Contact contact = hasContact || detailedSignup ? contact(input) : null;
+        RegistrationAddress signupAddress = detailedSignup ? registrationAddress(input.path("location")) : null;
+        boolean customerSignup = detailedSignup && role.equals("customer");
+        boolean riderSignup = detailedSignup && role.equals("rider");
+        String name = detailedSignup ? contactDisplayName(contact) : Marketplace.value(input, "name");
+        if (hasContact || detailedSignup || role.equals("admin")) verifyNewPassword(input, password);
         Marketplace.check(List.of("customer", "business", "rider", "staff", "admin").contains(role), "Choose an available account type");
         Marketplace.check(!name.isBlank() && name.length() <= 100, "Enter a display name of up to 100 characters");
         if (role.equals("business")) {
@@ -124,13 +130,44 @@ class Accounts {
                 insert(email, username, password, actor);
                 sql.update("UPDATE accounts SET display_name = ? WHERE id = ?", name, id);
                 if (contact != null) saveContact(actor, contact);
-                marketplace.provision(actor, name, district, address);
-                if (List.of("staff", "admin", "customer").contains(role)) marketplace.recordAccount(actor, "account registered", id, "");
+                if (customerSignup) {
+                    var location = signupAddress.location();
+                    sql.update("UPDATE accounts SET discovery_state = ?, discovery_area = ?, discovery_zip = ? WHERE id = ?",
+                        location.state(), location.area(), location.zip(), id);
+                }
+                if (riderSignup) {
+                    sql.update("UPDATE accounts SET rider_registration_address = ? WHERE id = ?", signupAddress.formatted(), id);
+                }
+                marketplace.provision(actor, name, district, address, riderSignup ? signupAddress.location() : null);
+                if (customerSignup) marketplace.recordCustomerRegistration(actor, signupAddress.formatted());
+                else if (List.of("staff", "admin", "customer").contains(role)) marketplace.recordAccount(actor, "account registered", id, "");
                 return actor;
             });
         } catch (DuplicateKeyException error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account already uses that email or username");
         }
+    }
+
+    private record RegistrationAddress(LaundryLocation location, String formatted) {}
+
+    private static RegistrationAddress registrationAddress(JsonNode input) {
+        Marketplace.check(input.isObject(), "Enter your street address, city, state, and ZIP code");
+        String street = profileText(input, "street", 120, false);
+        String unit = profileText(input, "unit", 45, true);
+        String city = profileText(input, "city", 90, false);
+        String state = profileText(input, "state", 2, false);
+        String zip = profileText(input, "zip", 10, false);
+        Marketplace.check(street != null && street.length() >= 5 && city != null && state != null && zip != null,
+            "Enter a complete street address, city, state, and ZIP code");
+        var location = new LaundryLocation(LaundryLocation.state(state), LaundryLocation.area(city), LaundryLocation.zip(zip));
+        String formatted = street + (unit == null || unit.isEmpty() ? "" : ", " + unit) + ", "
+            + city + ", " + location.state() + " " + location.zip();
+        return new RegistrationAddress(location, formatted);
+    }
+
+    private static String contactDisplayName(Contact contact) {
+        String fullName = contact.firstName + " " + contact.lastName;
+        return fullName.length() <= 100 ? fullName : contact.firstName;
     }
 
     String invite(Marketplace.Actor actor, JsonNode input) {

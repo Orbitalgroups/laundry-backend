@@ -27,19 +27,30 @@ record LaundryLocation(String state, String area, String zip) {
         return code;
     }
 
+    static LaundryLocation fromAddress(String address) {
+        var match = US_ADDRESS.matcher(address);
+        if (!match.find()) return new LaundryLocation("", "", "");
+        return new LaundryLocation(match.group(2).toUpperCase(Locale.ROOT), match.group(1).strip(), match.group(3));
+    }
+
+    static LaundryLocation forStorefront(JsonNode shop) {
+        var parsed = fromAddress(Marketplace.value(shop, "address"));
+        return new LaundryLocation(
+            explicitOr(Marketplace.value(shop, "state"), parsed.state),
+            explicitOr(Marketplace.value(shop, "city"), parsed.area),
+            explicitOr(Marketplace.value(shop, "postalCode"), parsed.zip));
+    }
+
+    private static String explicitOr(String explicit, String fallback) {
+        return explicit.isEmpty() ? fallback : explicit;
+    }
+
     static boolean matches(JsonNode shop, LaundryLocation filter) {
-        String address = Marketplace.value(shop, "address");
-        var parts = US_ADDRESS.matcher(address);
-        boolean parsed = parts.find();
-        String state = Marketplace.value(shop, "state");
-        if (state.isEmpty() && parsed) state = parts.group(2);
-        String city = Marketplace.value(shop, "city");
-        if (city.isEmpty() && parsed) city = parts.group(1).strip();
-        String zip = Marketplace.value(shop, "postalCode");
-        if (zip.isEmpty() && parsed) zip = parts.group(3);
-        return (filter.state.isEmpty() || filter.state.equalsIgnoreCase(state))
-            && (filter.area.isEmpty() || filter.area.equalsIgnoreCase(city)
+        var location = forStorefront(shop);
+        return (filter.state.isEmpty() || filter.state.equalsIgnoreCase(location.state))
+            && (filter.area.isEmpty() || filter.area.equalsIgnoreCase(location.area)
                 || filter.area.equalsIgnoreCase(Marketplace.value(shop, "district")))
-            && (filter.zip.isEmpty() || (zip.equals(filter.zip.substring(0, 5)) || zip.startsWith(filter.zip.substring(0, 5) + "-")));
+            && (filter.zip.isEmpty() || (location.zip.equals(filter.zip.substring(0, 5))
+                || location.zip.startsWith(filter.zip.substring(0, 5) + "-")));
     }
 }

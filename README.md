@@ -41,6 +41,17 @@ match the storefront's city or service district. Older locations can supply city
 state and ZIP using a comma-separated US address. Storefront updates also accept
 explicit `city`, `state`, and `postalCode` values.
 
+## Rider registration and job eligibility
+
+New rider accounts include contact and address details. Once approved, riders
+can see or claim jobs in their registered city and state. Back Office
+assignments use the same rules. A leg's laundry and customer stops must both
+be in the area. Use complete US addresses with city, state, and ZIP on orders
+so the service can identify each stop.
+
+Existing riders whose accounts predate state registration use the legacy
+service-district rules.
+
 ## Configuration
 
 | Environment variable | Purpose | Default |

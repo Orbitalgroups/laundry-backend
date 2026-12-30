@@ -145,7 +145,7 @@ class Marketplace {
     }
 
 
-    void provision(Actor actor, String name, String district, String address) {
+    void provision(Actor actor, String name, String district, String address, LaundryLocation riderLocation) {
         if (!List.of("rider", "business").contains(actor.role)) return;
         transaction.executeWithoutResult(status -> {
             ObjectNode state = load(true);
@@ -157,8 +157,12 @@ class Marketplace {
                     .put("setupRequired", true).put("catalogConfirmed", false).put("approvalRequired", true)
                     .putArray("services");
             } else {
-                state.withArray("riders").addObject().put("id", actor.id).put("name", name)
+                ObjectNode rider = state.withArray("riders").addObject().put("id", actor.id).put("name", name)
                     .put("verified", false).put("available", false);
+                if (riderLocation != null) {
+                    rider.put("serviceState", riderLocation.state()).put("serviceArea", riderLocation.area())
+                        .put("serviceZip", riderLocation.zip());
+                }
             }
             notice(state, "admin", name + " registered and is awaiting verification", actor.id);
             audit(state, actor, "partner registered", actor.id);
@@ -218,6 +222,15 @@ class Marketplace {
         transaction.executeWithoutResult(status -> {
             ObjectNode state = load(true);
             apply(state, actor, input);
+            sql.update("UPDATE marketplace SET body = ? WHERE id = 1", state.toString());
+        });
+    }
+
+    void recordCustomerRegistration(Actor actor, String address) {
+        transaction.executeWithoutResult(status -> {
+            ObjectNode state = load(true);
+            apply(state, actor, json.createObjectNode().put("action", "saveAddress").put("address", address));
+            audit(state, actor, "account registered", actor.id);
             sql.update("UPDATE marketplace SET body = ? WHERE id = 1", state.toString());
         });
     }
@@ -397,7 +410,7 @@ class Marketplace {
             order.remove(List.of("items", "history", "issues", "review", "total", "estimate", "estimatedItems", "invoice", "customer", "note", "refunded", "creditNotes", "requestId", "commission", "settledAt"));
             boolean assigned = false;
             ArrayNode jobs = order.withArray("jobs");
-            boolean eligible = eligibleRider(rider(state, actor.id), order);
+            JsonNode currentRider = rider(state, actor.id);
             for (int i = jobs.size() - 1; i >= 0; i--) {
                 JsonNode job = jobs.get(i);
                 if (actor.id.equals(value(job, "rider"))) {
@@ -413,7 +426,7 @@ class Marketplace {
                         JsonNode pin = order.path(trackingPin(job));
                         if (pin.isObject()) ownJob.set("destinationPin", pin);
                     }
-                } else if (!eligible || !value(job, "status").equals("open") || job.path("claimUnavailable").asBoolean()) jobs.remove(i);
+                } else if (!value(job, "status").equals("open") || !eligibleRider(currentRider, order, job) || job.path("claimUnavailable").asBoolean()) jobs.remove(i);
             }
             if (jobs.isEmpty()) return null;
             order.remove(List.of("address", "deliveryAddress", "pickupPin", "deliveryPin"));
@@ -596,15 +609,21 @@ class Marketplace {
         return demoEnabled || !List.of("fresh", "linen").contains(value(shop, "id"));
     }
 
-    ObjectNode discoverLaundries(LaundryLocation location, String query, int page, int size) {
-        check(page >= 0 && size >= 1 && size <= 50 && query.length() <= 200, "Invalid search or pagination");
+    ObjectNode discoverLaundries(LaundryLocation location, String query, String serviceFilter, int page, int size) {
+        check(page >= 0 && size >= 1 && size <= 50 && query.length() <= 200 && serviceFilter.length() <= 200, "Invalid search or pagination");
         ObjectNode state = load(false);
         var matches = new ArrayList<JsonNode>();
         String terms = directorySearchText(query);
         for (JsonNode shop : state.path("shops")) {
             if (!bookable(shop) || !LaundryLocation.matches(shop, location)) continue;
+            var offeredServices = new ArrayList<String>();
+            for (JsonNode service : shop.path("services")) {
+                if (offered(service)) offeredServices.add(value(customerService(service), "name"));
+            }
+            if (!serviceFilter.isEmpty() && !offeredServices.contains(serviceFilter)) continue;
             String searchable = directorySearchText(String.join(" ", value(shop, "name"),
-                value(shop, "address"), value(shop, "district"), value(shop, "city"), value(shop, "postalCode")));
+                value(shop, "address"), value(shop, "district"), value(shop, "city"), value(shop, "postalCode"),
+                String.join(" ", offeredServices)));
             if (!terms.isEmpty() && !java.util.Arrays.stream(terms.split(" ")).allMatch(searchable::contains)) continue;
             matches.add(shop);
         }
@@ -654,11 +673,21 @@ class Marketplace {
         return !pilotShop.isBlank() && pilotShop.equals(shop);
     }
 
-    private boolean eligibleRider(JsonNode rider, JsonNode order) {
+    private boolean eligibleRider(JsonNode rider, JsonNode order, JsonNode job) {
         if (!rider.path("available").asBoolean() || value(rider, "verificationStatus").equals("suspended")) return false;
         if (!rider.path("verified").asBoolean() && !pilot(value(order, "shop"))) return false;
         String area = value(order, "serviceArea");
-        return area.isEmpty() || area.equalsIgnoreCase(value(rider, "serviceArea"));
+        String riderState = value(rider, "serviceState");
+        String riderArea = value(rider, "serviceArea");
+        if (riderState.isEmpty()) return area.isEmpty() || area.equalsIgnoreCase(riderArea);
+        var shopAddress = LaundryLocation.fromAddress(value(order, "shopAddress"));
+        String shopState = order.path("serviceState").asText(shopAddress.state());
+        String shopCity = order.path("serviceCity").asText(shopAddress.area());
+        String customerField = value(job, "leg").equals("pickup") ? "address" : "deliveryAddress";
+        var customerStop = LaundryLocation.fromAddress(order.path(customerField).asText(value(order, "address")));
+        return riderState.equalsIgnoreCase(shopState) && riderState.equalsIgnoreCase(customerStop.state())
+            && (riderArea.equalsIgnoreCase(area) || riderArea.equalsIgnoreCase(shopCity))
+            && riderArea.equalsIgnoreCase(customerStop.area());
     }
 
     private boolean visible(JsonNode order, Actor actor) {
@@ -848,7 +877,14 @@ class Marketplace {
                 ObjectNode rider = rider(state, actor.id);
                 check(!value(rider, "verificationStatus").equals("suspended")
                     && (rider.path("verified").asBoolean() || !pilotShop.isBlank()), "Rider is awaiting verification or suspended");
-                if (input.has("serviceArea")) rider.put("serviceArea", value(input, "serviceArea"));
+                if (input.has("serviceArea")) {
+                    String requested = value(input, "serviceArea");
+                    if (rider.has("serviceState")) {
+                        check(requested.equalsIgnoreCase(value(rider, "serviceArea")), "Your jobs are limited to your registered service area");
+                    } else {
+                        rider.put("serviceArea", requested);
+                    }
+                }
                 rider.put("available", input.path("available").asBoolean());
             }
             case "withdraw" -> {
@@ -979,7 +1015,7 @@ class Marketplace {
             JsonNode job = task.getValue();
             for (JsonNode candidate : candidates) {
                 String id = value(candidate, "id");
-                if (!candidate.path("verified").asBoolean() || !eligibleRider(candidate, order) || busy.contains(id)
+                if (!candidate.path("verified").asBoolean() || !eligibleRider(candidate, order, job) || busy.contains(id)
                     || suspended.contains(id) || blockedRider(job, id)) continue;
                 busy.add(id);
                 plan.addObject().put("id", value(order, "id")).put("job", value(job, "id")).put("rider", id)
@@ -1021,6 +1057,9 @@ class Marketplace {
             .put("note", value(input, "note")).put("createdAt", now()).put("refunded", 0)
             .put("commission", state.path("commission").asInt());
         order.put("serviceArea", value(shop, "district"));
+        var serviceLocation = LaundryLocation.forStorefront(shop);
+        if (!serviceLocation.state().isEmpty()) order.put("serviceState", serviceLocation.state());
+        if (!serviceLocation.area().isEmpty()) order.put("serviceCity", serviceLocation.area());
         ArrayNode items = order.putArray("items");
         List<String> selected = new ArrayList<>();
         for (JsonNode selection : selections) {
@@ -1091,7 +1130,8 @@ class Marketplace {
 
     private void updateOrder(ObjectNode state, Actor actor, JsonNode input, String action) {
         ObjectNode order = find(state.path("orders"), value(input, "id"));
-        boolean claim = action.equals("claim") && actor.role.equals("rider") && eligibleRider(rider(state, actor.id), order);
+        boolean claim = action.equals("claim") && actor.role.equals("rider")
+            && eligibleRider(rider(state, actor.id), order, find(order.path("jobs"), value(input, "job")));
         if ((!visible(order, actor) && !claim) || (!demoEnabled && List.of("fresh", "linen").contains(value(order, "shop")))) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
         switch (action) {
             case "accept" -> {
@@ -1306,7 +1346,7 @@ class Marketplace {
         notice(state, "admin", "Pickup assignment reopened for " + number, reference);
         for (JsonNode candidate : riders(state)) {
             String riderId = value(candidate, "id");
-            if (!riderId.equals(previous) && !blockedRider(job, riderId) && eligibleRider(candidate, order)) {
+            if (!riderId.equals(previous) && !blockedRider(job, riderId) && eligibleRider(candidate, order, job)) {
                 notice(state, riderId, "Pickup job available for " + number, reference);
             }
         }
@@ -1345,7 +1385,7 @@ class Marketplace {
             var suspended = sql.queryForList("SELECT id FROM accounts WHERE disabled = TRUE", String.class);
             for (JsonNode candidate : riders(state)) {
                 String id = value(candidate, "id");
-                if (!candidate.path("verified").asBoolean() || !eligibleRider(candidate, order) || busy.contains(id)
+                if (!candidate.path("verified").asBoolean() || !eligibleRider(candidate, order, job) || busy.contains(id)
                         || suspended.contains(id) || blockedRider(job, id)) continue;
                 ObjectNode assignment = json.createObjectNode().put("job", value(job, "id")).put("rider", id)
                     .put("reason", "Assisted dispatch · verified, online and available");
@@ -1380,7 +1420,7 @@ class Marketplace {
             var suspended = sql.queryForList("SELECT disabled FROM accounts WHERE id = ?", Boolean.class, selected);
             check(suspended.isEmpty() || !suspended.getFirst(), "Rider account is suspended");
             if (!stateName.equals("open")) throw new ResponseStatusException(HttpStatus.CONFLICT, "This job has already been claimed");
-            check(eligibleRider(rider, order), "Go online in this order’s service area before claiming it");
+            check(eligibleRider(rider, order, job), "Go online in this order’s service area before claiming it");
             check(!blockedRider(job, selected), "This assignment is available to other riders");
             job.put("rider", selected).put("status", "assigned");
             openArrivalWindow(order, job, Instant.now());
@@ -1487,9 +1527,9 @@ class Marketplace {
     }
 
     private void makeJob(ObjectNode state, ObjectNode order, String leg) {
-        order.withArray("jobs").addObject().put("id", id()).put("leg", leg).put("status", "open");
+        ObjectNode job = order.withArray("jobs").addObject().put("id", id()).put("leg", leg).put("status", "open");
         for (JsonNode rider : riders(state)) {
-            if (eligibleRider(rider, order)) {
+            if (eligibleRider(rider, order, job)) {
                 notice(state, value(rider, "id"), "New " + leg + " for " + value(order, "number"), value(order, "id"));
             }
         }

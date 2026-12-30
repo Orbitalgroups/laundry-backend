@@ -152,12 +152,13 @@ class Api {
                                         @RequestParam(required = false) String area,
                                         @RequestParam(required = false) String zip,
                                         @RequestParam(defaultValue = "") String q,
+                                        @RequestParam(defaultValue = "") String service,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "20") int size) {
         LaundryLocation saved = accounts.customerProfile(actor(authorization)).location();
         LaundryLocation requested = new LaundryLocation(state == null ? saved.state() : LaundryLocation.state(state),
             area == null ? saved.area() : LaundryLocation.area(area), zip == null ? saved.zip() : LaundryLocation.zip(zip));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(marketplace.discoverLaundries(requested, q, page, size));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(marketplace.discoverLaundries(requested, q, service, page, size));
     }
 
     @PostMapping(value = "/auth/change-password", consumes = "application/json")
