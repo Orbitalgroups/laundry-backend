@@ -596,6 +596,40 @@ class Marketplace {
         return demoEnabled || !List.of("fresh", "linen").contains(value(shop, "id"));
     }
 
+    ObjectNode discoverLaundries(LaundryLocation location, String query, int page, int size) {
+        check(page >= 0 && size >= 1 && size <= 50 && query.length() <= 200, "Invalid search or pagination");
+        ObjectNode state = load(false);
+        var matches = new ArrayList<JsonNode>();
+        String terms = directorySearchText(query);
+        for (JsonNode shop : state.path("shops")) {
+            if (!bookable(shop) || !LaundryLocation.matches(shop, location)) continue;
+            String searchable = directorySearchText(String.join(" ", value(shop, "name"),
+                value(shop, "address"), value(shop, "district"), value(shop, "city"), value(shop, "postalCode")));
+            if (!terms.isEmpty() && !java.util.Arrays.stream(terms.split(" ")).allMatch(searchable::contains)) continue;
+            matches.add(shop);
+        }
+        matches.sort(java.util.Comparator.comparing((JsonNode shop) -> value(shop, "name"), String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(shop -> value(shop, "id")));
+        int start = (int) Math.min((long) page * size, matches.size());
+        int end = Math.min(start + size, matches.size());
+        ObjectNode result = json.createObjectNode().put("page", page).put("size", size)
+            .put("total", matches.size()).put("hasNext", end < matches.size());
+        result.set("location", json.valueToTree(location));
+        ArrayNode rows = result.putArray("laundries");
+        for (JsonNode shop : matches.subList(start, end)) {
+            ObjectNode listing = rows.addObject();
+            for (String field : List.of("id", "name", "address", "city", "state", "district", "postalCode",
+                    "hours", "turnaround", "turnaroundHours", "description")) {
+                if (shop.has(field)) listing.set(field, shop.path(field));
+            }
+            ArrayNode services = listing.putArray("services");
+            for (JsonNode service : shop.path("services")) {
+                if (offered(service)) services.add(customerService(service));
+            }
+        }
+        return result;
+    }
+
     private boolean bookable(JsonNode shop) {
         boolean ready = !shop.path("setupRequired").asBoolean()
             || (value(shop, "address").length() >= 5 && !value(shop, "hours").isEmpty() && shop.path("catalogConfirmed").asBoolean());
@@ -719,7 +753,7 @@ class Marketplace {
                 if (input.has("address")) {
                     String address = required(input, "address");
                     check(address.length() >= 5, "Enter a complete shop address");
-                    if (!address.equals(value(shop, "address"))) shop.remove(List.of("shopPin", "pinConfirmedAt"));
+                    if (!address.equals(value(shop, "address"))) shop.remove(List.of("shopPin", "pinConfirmedAt", "city", "state"));
                     shop.put("address", address);
                 }
                 if (input.has("shopPin")) {
@@ -728,6 +762,8 @@ class Marketplace {
                     if (shop.has("shopPin")) shop.put("pinConfirmedAt", now());
                 }
                 if (input.has("district")) shop.put("district", value(input, "district"));
+                if (input.has("state")) shop.put("state", LaundryLocation.state(value(input, "state")));
+                if (input.has("city")) shop.put("city", LaundryLocation.area(value(input, "city")));
                 shop.put("catalogConfirmed", true);
                 if (input.has("postalCode")) {
                     String postalCode = value(input, "postalCode").toUpperCase(java.util.Locale.ROOT);
@@ -1561,7 +1597,7 @@ class Marketplace {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found");
     }
 
-    private static void role(Actor actor, String... allowed) {
+    static void role(Actor actor, String... allowed) {
         if (!List.of(allowed).contains(actor.role)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This role cannot perform that action");
     }
 

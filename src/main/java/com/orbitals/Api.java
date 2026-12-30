@@ -125,6 +125,41 @@ class Api {
         return accounts.updateDetails(actor(authorization), input);
     }
 
+    @Operation(summary = "Read the signed-in customer's profile and discovery preferences")
+    @GetMapping("/customer/profile")
+    ResponseEntity<Accounts.CustomerProfile> customerProfile(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(accounts.customerProfile(actor(authorization)));
+    }
+
+    @Operation(summary = "Update the signed-in customer's profile and discovery preferences",
+        description = "Omitted fields keep their current value. Use empty location fields to clear preferences.",
+        requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(name = "Dallas profile", value = """
+                {"firstName":"Alex","lastName":"Morgan","phone":"+12145550100","location":{"state":"TX","area":"Dallas","zip":"75201"}}
+                """))))
+    @PostMapping(value = "/customer/profile", consumes = "application/json")
+    ResponseEntity<Accounts.CustomerProfile> updateCustomerProfile(
+            @RequestHeader(value = "Authorization", required = false) String authorization, @RequestBody JsonNode input) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(accounts.updateCustomerProfile(actor(authorization), input));
+    }
+
+    @Operation(summary = "Find bookable laundries",
+        description = "Uses the customer's saved state, area and ZIP when filters are omitted. Pass an empty filter to ignore that preference for this search.")
+    @GetMapping("/laundries")
+    ResponseEntity<ObjectNode> laundries(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                        @RequestParam(required = false) String state,
+                                        @RequestParam(required = false) String area,
+                                        @RequestParam(required = false) String zip,
+                                        @RequestParam(defaultValue = "") String q,
+                                        @RequestParam(defaultValue = "0") int page,
+                                        @RequestParam(defaultValue = "20") int size) {
+        LaundryLocation saved = accounts.customerProfile(actor(authorization)).location();
+        LaundryLocation requested = new LaundryLocation(state == null ? saved.state() : LaundryLocation.state(state),
+            area == null ? saved.area() : LaundryLocation.area(area), zip == null ? saved.zip() : LaundryLocation.zip(zip));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(marketplace.discoverLaundries(requested, q, page, size));
+    }
+
     @PostMapping(value = "/auth/change-password", consumes = "application/json")
     ResponseEntity<Void> changePassword(@RequestHeader(value = "Authorization", required = false) String authorization,
                                         @RequestBody JsonNode input) {

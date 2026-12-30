@@ -71,7 +71,7 @@ class RegisteredMarketplaceTest {
         assertThat(directory.getContentAsString()).contains("customer@example.test", "operator@example.test").doesNotContain("password_hash");
         String otherCustomer = token(register("customer", "other@example.test"));
         ObjectNode shopRegistration = registration("business", "laundry@example.test").put("username", "fresh-owner")
-            .put("firstName", "Jamie").put("lastName", "Adebayo").put("phone", "+234 801 234 5678").put("address", "10 Laundry Lane")
+            .put("firstName", "Jamie").put("lastName", "Adebayo").put("phone", "+234 801 234 5678").put("address", "10 Laundry Lane, Dallas, TX 75201")
             .put("password", "Example-user-password9!").put("confirmPassword", "Example-user-password9!");
         shopRegistration.remove("district");
         webPost("/auth/register", "", shopRegistration.deepCopy().put("confirmPassword", "wrong"), 400);
@@ -125,8 +125,8 @@ class RegisteredMarketplaceTest {
             .put("status", "Contacted"), 400);
         action(admin, "verify", directoryApproval.deepCopy(), 400);
         assertThat(workspace(customer).path("shops").isEmpty()).isTrue();
-        ObjectNode setup = obj().put("address", "10 Laundry Lane").put("hours", "Mon–Sat 8 am to 7 pm")
-            .put("district", "Central").put("postalCode", "101 241").put("operatingDays", "Mon–Sat")
+        ObjectNode setup = obj().put("address", "10 Laundry Lane, Dallas, TX 75201").put("hours", "Mon–Sat 8 am to 7 pm")
+            .put("district", "Central").put("postalCode", "75201").put("operatingDays", "Mon–Sat")
             .put("opens", "08:00").put("closes", "19:00").put("description", "Local wash and iron");
         setup.putObject("shopPin").put("lat", 6.50).put("lon", 3.40);
         var prices = setup.putArray("services");
@@ -138,8 +138,38 @@ class RegisteredMarketplaceTest {
             .path("approvalSubmittedAt").asText()).isNotBlank();
         action(admin, "verify", directoryApproval, 200);
         assertThat(workspace(customer).path("shops").size()).isEqualTo(1);
-        assertThat(workspace(customer).path("shops").get(0).path("postalCode").asText()).isEqualTo("101 241");
+        assertThat(workspace(customer).path("shops").get(0).path("postalCode").asText()).isEqualTo("75201");
         assertThat(workspace(customer).path("shops").get(0).path("description").asText()).isEqualTo("Local wash and iron");
+        ObjectNode profile = obj().put("firstName", "Alex").put("lastName", "Morgan").put("phone", "+1 (214) 555-0100");
+        profile.putObject("location").put("state", "tx").put("area", "Dallas").put("zip", "75201");
+        webPost("/customer/profile", pickup, profile, 403);
+        JsonNode savedProfile = webPost("/customer/profile", customer, profile, 200);
+        assertThat(savedProfile.path("location").path("state").asText()).isEqualTo("TX");
+        assertThat(savedProfile.path("phone").asText()).isEqualTo("+12145550100");
+        ObjectNode edit = obj();
+        edit.putObject("location").put("zip", "bad ZIP");
+        webPost("/customer/profile", customer, edit, 400);
+        edit.withObjectProperty("location").put("zip", "75201-1234");
+        assertThat(webPost("/customer/profile", customer, edit, 200).path("firstName").asText()).isEqualTo("Alex");
+
+        String discover = "/api/v1/laundries";
+        var request = get(discover).param("size", "1").param("q", "laundry lane")
+            .header("Authorization", "Bearer " + customer);
+        var firstPage = web.perform(request).andReturn().getResponse();
+        assertThat(firstPage.getStatus()).isEqualTo(200);
+        JsonNode result = json.readTree(firstPage.getContentAsString());
+        assertThat(result.path("location").path("area").asText()).isEqualTo("Dallas");
+        assertThat(result.path("total").asInt()).isEqualTo(1);
+        assertThat(result.path("laundries").get(0).path("id").asText()).isEqualTo(shop);
+        assertThat(result.path("laundries").get(0).has("owner")).isFalse();
+        assertThat(result.path("hasNext").asBoolean()).isFalse();
+        for (var filter : java.util.Map.of("state", "NY", "area", "Houston", "zip", "75001", "page", "1").entrySet()) {
+            var filteredPage = web.perform(get(discover).param(filter.getKey(), filter.getValue())
+                .header("Authorization", "Bearer " + customer)).andReturn().getResponse();
+            assertThat(filteredPage.getStatus()).isEqualTo(200);
+            assertThat(json.readTree(filteredPage.getContentAsString()).path("laundries").isEmpty()).isTrue();
+        }
+
         ObjectNode availability = obj().put("operation", "availability").put("service", serviceId);
         action(owner, "catalog", availability.deepCopy().put("offered", false), 200);
         assertThat(workspace(customer).path("shops").isEmpty()).isTrue();
@@ -300,7 +330,7 @@ class RegisteredMarketplaceTest {
         action(admin, "assign", order.deepCopy().put("job", secondJob).put("rider", deliveryRider), 200);
         JsonNode assignedDelivery = workspace(delivery).path("orders").get(0);
         assertThat(assignedDelivery.path("jobs").size()).isEqualTo(1);
-        assertThat(assignedDelivery.path("jobs").get(0).path("destination").asText()).isEqualTo("10 Laundry Lane");
+        assertThat(assignedDelivery.path("jobs").get(0).path("destination").asText()).isEqualTo("10 Laundry Lane, Dallas, TX 75201");
         assertThat(assignedDelivery.path("jobs").get(0).path("destinationPin").path("lat").asDouble()).isEqualTo(6.50);
         assertThat(assignedDelivery.has("address")).isFalse();
         assertThat(assignedDelivery.has("pickupPin")).isFalse();

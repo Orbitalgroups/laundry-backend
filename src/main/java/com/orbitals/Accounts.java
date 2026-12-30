@@ -65,6 +65,9 @@ class Accounts {
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS phone VARCHAR(16)");
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name VARCHAR(100)");
         sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT FALSE");
+        sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_state VARCHAR(2)");
+        sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_area VARCHAR(100)");
+        sql.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discovery_zip VARCHAR(10)");
         sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_idx ON accounts (username)");
         sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_id_idx ON accounts (id)");
         sql.execute("""
@@ -260,6 +263,57 @@ class Accounts {
 
     record Details(String firstName, String lastName, String phone, String email, String username) {}
     private record Contact(String firstName, String lastName, String phone) {}
+
+    record CustomerProfile(String displayName, String firstName, String lastName, String phone,
+                           String email, String username, LaundryLocation location) {}
+
+    CustomerProfile customerProfile(Marketplace.Actor actor) {
+        Marketplace.role(actor, "customer");
+        var records = sql.query("""
+            SELECT display_name, first_name, last_name, phone, email, username,
+                discovery_state, discovery_area, discovery_zip FROM accounts WHERE id = ?
+            """, (row, index) -> new CustomerProfile(row.getString(1), row.getString(2), row.getString(3),
+                row.getString(4), row.getString(5), row.getString(6),
+                new LaundryLocation(row.getString(7) == null ? "" : row.getString(7),
+                    row.getString(8) == null ? "" : row.getString(8), row.getString(9) == null ? "" : row.getString(9))), actor.id());
+        if (records.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer profile is unavailable");
+        return records.getFirst();
+    }
+
+    CustomerProfile updateCustomerProfile(Marketplace.Actor actor, JsonNode input) {
+        Marketplace.role(actor, "customer");
+        Marketplace.check(input.isObject() && input.toString().length() <= 4096, "Invalid customer profile");
+        String displayName = profileText(input, "displayName", 100, false);
+        String firstName = profileText(input, "firstName", 80, false);
+        String lastName = profileText(input, "lastName", 80, false);
+        String phone = profileText(input, "phone", 40, true);
+        if (phone != null) {
+            phone = phone.replaceAll("[ ().-]", "");
+            Marketplace.check(phone.isEmpty() || phone.matches("[+]?[0-9]{7,15}"), "Enter a valid phone number");
+        }
+        JsonNode location = input.path("location");
+        Marketplace.check(location.isMissingNode() || location.isObject(), "Enter a location object");
+        String state = profileText(location, "state", 2, true);
+        String area = profileText(location, "area", 100, true);
+        String zip = profileText(location, "zip", 10, true);
+        int updated = sql.update("""
+            UPDATE accounts SET display_name = COALESCE(?, display_name), first_name = COALESCE(?, first_name),
+                last_name = COALESCE(?, last_name), phone = COALESCE(?, phone),
+                discovery_state = COALESCE(?, discovery_state), discovery_area = COALESCE(?, discovery_area),
+                discovery_zip = COALESCE(?, discovery_zip) WHERE id = ? AND role = 'customer'
+            """, displayName, firstName, lastName, phone, state == null ? null : LaundryLocation.state(state),
+            area, zip == null ? null : LaundryLocation.zip(zip), actor.id());
+        if (updated != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer profile is unavailable");
+        return customerProfile(actor);
+    }
+
+    private static String profileText(JsonNode input, String key, int max, boolean allowEmpty) {
+        if (!input.has(key)) return null;
+        Marketplace.check(input.path(key).isTextual(), "Enter a valid " + key);
+        String value = input.path(key).asText().strip();
+        Marketplace.check((allowEmpty || !value.isEmpty()) && value.length() <= max, "Enter a valid " + key);
+        return value;
+    }
 
     Details details(Marketplace.Actor actor) {
         var records = sql.query("SELECT first_name, last_name, phone, email, username FROM accounts WHERE id = ?",
