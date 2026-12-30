@@ -21,7 +21,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -184,6 +186,30 @@ class Api {
         Marketplace.Actor actor = actor(authorization);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "private, no-store")
             .body(withFirstName(marketplace.read(actor), actor));
+    }
+
+    @Operation(summary = "Get the current state of one order")
+    @GetMapping("/orders/{id}/tracking")
+    ResponseEntity<ObjectNode> tracking(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                       @PathVariable String id, WebRequest request) {
+        ObjectNode order = marketplace.readOrder(actor(authorization), id);
+        String etag = "\"" + DigestUtils.md5DigestAsHex(order.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "\"";
+        if (request.checkNotModified(etag)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).cacheControl(CacheControl.noStore()).eTag(etag).build();
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(etag).body(order);
+    }
+
+    @Operation(summary = "Update or stop sharing the assigned rider's location")
+    @PostMapping(value = "/orders/{id}/jobs/{jobId}/location", consumes = "application/json")
+    ResponseEntity<Void> location(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                  @PathVariable String id, @PathVariable String jobId, @RequestBody JsonNode input) {
+        Marketplace.Actor rider = actor(authorization);
+        Marketplace.check(input.isObject() && input.size() <= 4 && input.toString().length() <= 1024, "Invalid location body");
+        ObjectNode change = ((ObjectNode) input).deepCopy().put("id", id).put("job", jobId)
+            .put("action", input.path("stop").asBoolean() ? "stopLocation" : "location");
+        marketplace.writeLocation(rider, change);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/admin/dallas-directory")

@@ -220,7 +220,25 @@ class RegisteredMarketplaceTest {
         assertThat(workspace(delivery).path("orders").isEmpty()).isTrue();
         action(pickup, "pickup", order.deepCopy().put("job", firstJob).put("proof", "wrong"), 400);
         ObjectNode position = order.deepCopy().put("job", firstJob).put("lat", 6.45).put("lon", 3.39).put("accuracy", 20);
-        action(pickup, "location", position.deepCopy(), 200);
+        String tracking = "/api/v1/orders/" + id + "/tracking";
+        var prior = web.perform(get(tracking).header("Authorization", "Bearer " + customer)).andReturn().getResponse();
+        assertThat(prior.getStatus()).isEqualTo(200);
+        String etag = prior.getHeader("ETag");
+        assertThat(etag).isNotBlank();
+        assertThat(web.perform(get(tracking).header("Authorization", "Bearer " + customer).header("If-None-Match", etag))
+            .andReturn().getResponse().getStatus()).isEqualTo(304);
+        assertThat(web.perform(get(tracking).header("Authorization", "Bearer " + otherCustomer).header("If-None-Match", etag))
+            .andReturn().getResponse().getStatus()).isEqualTo(404);
+        String locationPath = "/orders/" + id + "/jobs/" + firstJob + "/location";
+        webPost(locationPath, owner, obj().put("lat", 6.45).put("lon", 3.39), 403);
+        webPost(locationPath, pickup, obj().put("lat", 6.45).put("lon", 3.39).put("accuracy", 20), 204);
+        var after = web.perform(get(tracking).header("Authorization", "Bearer " + customer).header("If-None-Match", etag))
+            .andReturn().getResponse();
+        assertThat(after.getStatus()).isEqualTo(200);
+        assertThat(after.getHeader("ETag")).isNotEqualTo(etag);
+        assertThat(json.readTree(after.getContentAsString()).path("jobs").get(0).path("location").path("lat").asDouble())
+            .isEqualTo(6.45);
+        assertThat(after.getContentAsString()).doesNotContain("\"shops\"");
         assertThat(workspace(owner).path("orders").get(0).path("jobs").get(0).has("location")).isFalse();
         assertThat(workspace(customer).path("orders").get(0).path("jobs").get(0).path("trackingStop").asText()).isEqualTo("Customer pickup");
         String pickupOtp = workspace(customer).path("orders").get(0).path("pickupOtp").asText();

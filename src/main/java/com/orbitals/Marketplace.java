@@ -213,6 +213,15 @@ class Marketplace {
         });
     }
 
+    void writeLocation(Actor actor, JsonNode input) {
+        role(actor, "rider");
+        transaction.executeWithoutResult(status -> {
+            ObjectNode state = load(true);
+            apply(state, actor, input);
+            sql.update("UPDATE marketplace SET body = ? WHERE id = 1", state.toString());
+        });
+    }
+
     void recordAccount(Actor actor, String action, String reference, String reason) {
         transaction.executeWithoutResult(status -> {
             ObjectNode state = load(true);
@@ -337,6 +346,83 @@ class Marketplace {
             || (List.of("business", "staff").contains(actor.role) && user.equals("shop:" + actor.tenant));
     }
 
+    ObjectNode readOrder(Actor actor, String orderId) {
+        ObjectNode state = load(false);
+        ObjectNode item = find(state.path("orders"), orderId);
+        if (visible(item, actor) && (demoEnabled || !List.of("fresh", "linen").contains(value(item, "shop")))) {
+            ObjectNode order = orderView(state, item, actor);
+            if (order != null) return order;
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+    }
+
+    private ObjectNode orderView(ObjectNode state, JsonNode item, Actor actor) {
+        ObjectNode order = item.deepCopy();
+        order.remove("evidence");
+        order.remove("settledLegShares");
+        if (!actor.role.equals("rider") && item.has("evidence")) {
+            ArrayNode stages = order.putArray("evidenceStages");
+            item.path("evidence").fieldNames().forEachRemaining(stages::add);
+        }
+        if (!actor.role.equals("admin")) {
+            order.remove("supportNotes");
+            ArrayNode issues = order.withArray("issues");
+            for (int i = issues.size() - 1; i >= 0; i--) {
+                if (issues.get(i).path("internal").asBoolean()) issues.remove(i);
+            }
+            for (JsonNode job : order.path("jobs")) {
+                if (actor.role.equals("rider") && blockedRider(job, actor.id) && value(job, "status").equals("open")) {
+                    ((ObjectNode) job).put("claimUnavailable", true);
+                }
+                ((ObjectNode) job).remove("timeoutHistory");
+            }
+        }
+        for (JsonNode node : order.path("jobs")) {
+            ObjectNode job = (ObjectNode) node;
+            String destination = trackingPin(job);
+            boolean toLaundry = destination.equals("shopPin");
+            boolean canTrack = !destination.isEmpty() && (actor.role.equals("admin")
+                || actor.role.equals("rider") && actor.id.equals(value(job, "rider"))
+                || actor.role.equals("customer")
+                || toLaundry && List.of("business", "staff").contains(actor.role));
+            if (!canTrack) job.remove("location");
+            else {
+                job.put("trackingStop", toLaundry ? "Laundry" : destination.equals("pickupPin") ? "Customer pickup" : "Customer return");
+                if (order.path(destination).isObject()) job.set("trackingTarget", order.path(destination).deepCopy());
+            }
+        }
+        if (!actor.role.equals("customer")) order.remove(List.of("otp", "pickupOtp"));
+        if (!List.of("business", "staff").contains(actor.role)) order.remove(List.of("laundryOtp", "collectionOtp"));
+        if (actor.role.equals("rider")) {
+            order.remove(List.of("items", "history", "issues", "review", "total", "estimate", "estimatedItems", "invoice", "customer", "note", "refunded", "creditNotes", "requestId", "commission", "settledAt"));
+            boolean assigned = false;
+            ArrayNode jobs = order.withArray("jobs");
+            boolean eligible = eligibleRider(rider(state, actor.id), order);
+            for (int i = jobs.size() - 1; i >= 0; i--) {
+                JsonNode job = jobs.get(i);
+                if (actor.id.equals(value(job, "rider"))) {
+                    if (!List.of("done", "cancelled").contains(value(job, "status"))) {
+                        assigned = true;
+                        boolean pickup = value(job, "leg").equals("pickup");
+                        boolean toShop = pickup && value(job, "status").equals("to laundry");
+                        boolean towardLaundry = toShop || !pickup && value(job, "status").equals("assigned");
+                        String destination = towardLaundry ? value(order, "shopAddress") : pickup ? value(order, "address")
+                            : order.path("deliveryAddress").asText(value(order, "address"));
+                        ObjectNode ownJob = (ObjectNode) job;
+                        ownJob.put("destination", destination);
+                        JsonNode pin = order.path(trackingPin(job));
+                        if (pin.isObject()) ownJob.set("destinationPin", pin);
+                    }
+                } else if (!eligible || !value(job, "status").equals("open") || job.path("claimUnavailable").asBoolean()) jobs.remove(i);
+            }
+            if (jobs.isEmpty()) return null;
+            order.remove(List.of("address", "deliveryAddress", "pickupPin", "deliveryPin"));
+            if (!assigned) order.remove("shopAddress");
+            order.remove("shopPin");
+        }
+        return order;
+    }
+
     private ObjectNode view(ObjectNode state, Actor actor) {
         ObjectNode result = json.createObjectNode().put("currency", "USD").put("deliveryFee", DELIVERY);
         result.set("profile", json.valueToTree(actor));
@@ -378,70 +464,8 @@ class Marketplace {
         ArrayNode orders = result.putArray("orders");
         for (JsonNode item : state.path("orders")) {
             if (!visible(item, actor) || (!demoEnabled && List.of("fresh", "linen").contains(value(item, "shop")))) continue;
-            ObjectNode order = item.deepCopy();
-            order.remove("evidence");
-            order.remove("settledLegShares");
-            if (!actor.role.equals("rider") && item.has("evidence")) {
-                ArrayNode stages = order.putArray("evidenceStages");
-                item.path("evidence").fieldNames().forEachRemaining(stages::add);
-            }
-            if (!actor.role.equals("admin")) {
-                order.remove("supportNotes");
-                ArrayNode issues = order.withArray("issues");
-                for (int i = issues.size() - 1; i >= 0; i--) {
-                    if (issues.get(i).path("internal").asBoolean()) issues.remove(i);
-                }
-                for (JsonNode job : order.path("jobs")) {
-                    if (actor.role.equals("rider") && blockedRider(job, actor.id) && value(job, "status").equals("open")) {
-                        ((ObjectNode) job).put("claimUnavailable", true);
-                    }
-                    ((ObjectNode) job).remove("timeoutHistory");
-                }
-            }
-            for (JsonNode node : order.path("jobs")) {
-                ObjectNode job = (ObjectNode) node;
-                String destination = trackingPin(job);
-                boolean toLaundry = destination.equals("shopPin");
-                boolean canTrack = !destination.isEmpty() && (actor.role.equals("admin")
-                    || actor.role.equals("rider") && actor.id.equals(value(job, "rider"))
-                    || actor.role.equals("customer")
-                    || toLaundry && List.of("business", "staff").contains(actor.role));
-                if (!canTrack) job.remove("location");
-                else {
-                    job.put("trackingStop", toLaundry ? "Laundry" : destination.equals("pickupPin") ? "Customer pickup" : "Customer return");
-                    if (order.path(destination).isObject()) job.set("trackingTarget", order.path(destination).deepCopy());
-                }
-            }
-            if (!actor.role.equals("customer")) order.remove(List.of("otp", "pickupOtp"));
-            if (!List.of("business", "staff").contains(actor.role)) order.remove(List.of("laundryOtp", "collectionOtp"));
-            if (actor.role.equals("rider")) {
-                order.remove(List.of("items", "history", "issues", "review", "total", "estimate", "estimatedItems", "invoice", "customer", "note", "refunded", "creditNotes", "requestId", "commission", "settledAt"));
-                boolean assigned = false;
-                ArrayNode jobs = order.withArray("jobs");
-                boolean eligible = eligibleRider(rider(state, actor.id), order);
-                for (int i = jobs.size() - 1; i >= 0; i--) {
-                    JsonNode job = jobs.get(i);
-                    if (actor.id.equals(value(job, "rider"))) {
-                        if (!List.of("done", "cancelled").contains(value(job, "status"))) {
-                            assigned = true;
-                            boolean pickup = value(job, "leg").equals("pickup");
-                            boolean toShop = pickup && value(job, "status").equals("to laundry");
-                            boolean towardLaundry = toShop || !pickup && value(job, "status").equals("assigned");
-                            String destination = towardLaundry ? value(order, "shopAddress") : pickup ? value(order, "address")
-                                : order.path("deliveryAddress").asText(value(order, "address"));
-                            ObjectNode ownJob = (ObjectNode) job;
-                            ownJob.put("destination", destination);
-                            JsonNode pin = order.path(trackingPin(job));
-                            if (pin.isObject()) ownJob.set("destinationPin", pin);
-                        }
-                    } else if (!eligible || !value(job, "status").equals("open") || job.path("claimUnavailable").asBoolean()) jobs.remove(i);
-                }
-                if (jobs.isEmpty()) continue;
-                order.remove(List.of("address", "deliveryAddress", "pickupPin", "deliveryPin"));
-                if (!assigned) order.remove("shopAddress");
-                order.remove("shopPin");
-            }
-            orders.add(order);
+            ObjectNode order = orderView(state, item, actor);
+            if (order != null) orders.add(order);
         }
         ArrayNode notices = result.putArray("notices");
         for (JsonNode notice : state.path("notices")) if (receivesNotice(actor, notice)) notices.insert(0, notice);
@@ -1013,11 +1037,8 @@ class Marketplace {
     }
 
     JsonNode trackingJob(Actor actor, String orderId, String jobId) {
-        for (JsonNode order : read(actor).path("orders")) {
-            if (!orderId.equals(value(order, "id"))) continue;
-            for (JsonNode job : order.path("jobs")) {
-                if (jobId.equals(value(job, "id")) && job.has("trackingStop")) return job;
-            }
+        for (JsonNode job : readOrder(actor, orderId).path("jobs")) {
+            if (jobId.equals(value(job, "id")) && job.has("trackingStop")) return job;
         }
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tracking is unavailable for this assignment");
     }
