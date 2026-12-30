@@ -147,10 +147,13 @@ class RegisteredMarketplaceTest {
         JsonNode savedProfile = webPost("/customer/profile", customer, profile, 200);
         assertThat(savedProfile.path("location").path("state").asText()).isEqualTo("TX");
         assertThat(savedProfile.path("phone").asText()).isEqualTo("+12145550100");
+        ObjectNode invalidState = obj();
+        invalidState.putObject("location").put("state", "ZZ");
+        webPost("/customer/profile", customer, invalidState, 400);
         ObjectNode edit = obj();
         edit.putObject("location").put("zip", "bad ZIP");
         webPost("/customer/profile", customer, edit, 400);
-        edit.withObjectProperty("location").put("zip", "75201-1234");
+        edit.withObjectProperty("location").put("zip", "75254-1234");
         assertThat(webPost("/customer/profile", customer, edit, 200).path("firstName").asText()).isEqualTo("Alex");
 
         String discover = "/api/v1/laundries";
@@ -160,11 +163,12 @@ class RegisteredMarketplaceTest {
         assertThat(firstPage.getStatus()).isEqualTo(200);
         JsonNode result = json.readTree(firstPage.getContentAsString());
         assertThat(result.path("location").path("area").asText()).isEqualTo("Dallas");
+        assertThat(result.path("location").path("zip").asText()).isEmpty();
         assertThat(result.path("total").asInt()).isEqualTo(1);
         assertThat(result.path("laundries").get(0).path("id").asText()).isEqualTo(shop);
         assertThat(result.path("laundries").get(0).has("owner")).isFalse();
         assertThat(result.path("hasNext").asBoolean()).isFalse();
-        for (var filter : java.util.Map.of("state", "NY", "area", "Houston", "zip", "75001", "page", "1").entrySet()) {
+        for (var filter : java.util.Map.of("state", "NY", "area", "Houston", "zip", "75254", "page", "1").entrySet()) {
             var filteredPage = web.perform(get(discover).param(filter.getKey(), filter.getValue())
                 .header("Authorization", "Bearer " + customer)).andReturn().getResponse();
             assertThat(filteredPage.getStatus()).isEqualTo(200);

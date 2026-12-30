@@ -32,10 +32,10 @@ and `POST /api/v1/customer/profile`. Send only fields you want to change:
 {"firstName":"Alex","lastName":"Morgan","location":{"state":"TX","area":"Dallas","zip":"75201"}}
 ```
 
-`GET /api/v1/laundries?page=0&size=20` uses the saved location and returns bookable
-laundries with `total` and `hasNext`. Use `q` to search. Supply `state`, `area`, or
-`zip` to override a preference for one request. An empty query parameter omits that
-filter. An empty location value in a profile update clears the saved preference.
+`GET /api/v1/laundries?page=0&size=20` uses the saved state and area and returns bookable
+laundries with `total` and `hasNext`. Use `q` to search and `zip` to narrow results to one ZIP code. Supply `state` or
+`area` to override a preference for one request. An empty query parameter omits
+that filter. An empty location value in a profile update clears the saved preference.
 State uses a two-letter code. ZIP+4 matches by the first five digits. An area can
 match the storefront's city or service district. Older locations can supply city,
 state and ZIP using a comma-separated US address. Storefront updates also accept

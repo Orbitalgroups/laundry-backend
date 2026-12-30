@@ -517,9 +517,6 @@ class Marketplace {
         }
         if (actor.role.equals("customer")) {
             JsonNode own = state.path("customerAddresses").path(actor.id);
-            if (actor.id.equals(value(state, "dallasPilotCustomer"))) {
-                result.put("discoveryCity", "Dallas").put("discoveryArea", DALLAS_TEST_AREA);
-            }
             result.set("recurring", state.path("recurring").path(actor.id).isArray()
                 ? state.path("recurring").path(actor.id) : json.createArrayNode());
             ArrayNode credit = result.putArray("creditActivity");

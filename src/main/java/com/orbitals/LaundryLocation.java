@@ -2,16 +2,21 @@ package com.orbitals;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 record LaundryLocation(String state, String area, String zip) {
+    private static final Set<String> US_STATES = Set.of(
+        "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
+        "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY",
+        "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY");
     private static final Pattern US_ADDRESS = Pattern.compile(
         ",\\s*([^,]+),\\s*([A-Z]{2})\\s+(\\d{5}(?:-\\d{4})?)(?:\\s*,\\s*(?:USA|United States))?\\s*$",
         Pattern.CASE_INSENSITIVE);
 
     static String state(String value) {
         String code = value.strip().toUpperCase(Locale.ROOT);
-        Marketplace.check(code.isEmpty() || code.matches("[A-Z]{2}"), "Use a two-letter state code, such as TX");
+        Marketplace.check(code.isEmpty() || US_STATES.contains(code), "Select a valid U.S. state");
         return code;
     }
 

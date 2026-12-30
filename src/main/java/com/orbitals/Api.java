@@ -145,7 +145,7 @@ class Api {
     }
 
     @Operation(summary = "Find bookable laundries",
-        description = "Uses the customer's saved state, area and ZIP when filters are omitted. Pass an empty filter to ignore that preference for this search.")
+        description = "Defaults to the customer's saved state and area. Add zip to narrow the search, or pass empty state and area filters to browse all locations.")
     @GetMapping("/laundries")
     ResponseEntity<ObjectNode> laundries(@RequestHeader(value = "Authorization", required = false) String authorization,
                                         @RequestParam(required = false) String state,
@@ -157,7 +157,7 @@ class Api {
                                         @RequestParam(defaultValue = "20") int size) {
         LaundryLocation saved = accounts.customerProfile(actor(authorization)).location();
         LaundryLocation requested = new LaundryLocation(state == null ? saved.state() : LaundryLocation.state(state),
-            area == null ? saved.area() : LaundryLocation.area(area), zip == null ? saved.zip() : LaundryLocation.zip(zip));
+            area == null ? saved.area() : LaundryLocation.area(area), zip == null ? "" : LaundryLocation.zip(zip));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(marketplace.discoverLaundries(requested, q, service, page, size));
     }
 
